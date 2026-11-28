@@ -1,9 +1,9 @@
 {
  "version": 1,
- "tested": "2026-11-21T14:57:28Z",
+ "tested": "2026-11-28T15:51:12Z",
  "fingerprint": "55a0c650802846b4",
  "confirmed": true,
- "reason": "a model of the heavy chain is no longer listed: dots-studio/dots-3-note-preview:free",
+ "reason": "the last test is six and a half days old",
  "chains": {
   "light": [
    "nvidia/nemotron-3.5-lightning:free",
@@ -29,19 +29,16 @@
   },
   "heavy": {
    "nvidia/nemotron-3-ultra-550b-a55b:free": "kept",
-   "dots-studio/dots-3-note-preview:free": "dropped",
    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": "kept",
-   "nvidia/nemotron-3.5-lightning:free": "added"
+   "nvidia/nemotron-3.5-lightning:free": "kept"
   },
   "judge": {
-   "dots-studio/dots-3-note-preview:free": "dropped",
    "nvidia/nemotron-3-ultra-550b-a55b:free": "kept",
    "recursive/flint-v1.0:free": "kept",
-   "nvidia/nemotron-3.5-lightning:free": "added"
+   "nvidia/nemotron-3.5-lightning:free": "kept"
   }
  },
  "free_list": [
-  "inclusionai/ling-3.2-flash:free",
   "baidu/ernie-5.5-flash-preview:free",
   "liquid/lfm-3-1.7b:free",
   "particle-ai/particle-1:free",
@@ -59,36 +56,35 @@
    "verdict": "passed",
    "roles": [
     "light",
-    "heavy",
     "judge"
    ],
-   "median_s": 0.57,
+   "median_s": 0.7,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 0.45,
+     "seconds": 0.62,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "right",
-     "seconds": 0.27,
+     "seconds": 0.48,
      "why": "",
      "failure": null
     },
     {
      "case_id": "synthesis",
-     "outcome": "right",
-     "seconds": 0.94,
-     "why": "",
+     "outcome": "wrong",
+     "seconds": 0.78,
+     "why": "the answer cites no passage",
      "failure": null
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 0.68,
+     "seconds": 0.82,
      "why": "",
      "failure": null
     }
@@ -102,33 +98,33 @@
     "heavy",
     "judge"
    ],
-   "median_s": 0.76,
+   "median_s": 0.83,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 0.62,
+     "seconds": 0.86,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "right",
-     "seconds": 0.59,
+     "seconds": 0.78,
      "why": "",
      "failure": null
     },
     {
      "case_id": "synthesis",
      "outcome": "right",
-     "seconds": 1.13,
+     "seconds": 1.0,
      "why": "",
      "failure": null
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 0.89,
+     "seconds": 0.8,
      "why": "",
      "failure": null
     }
@@ -142,33 +138,33 @@
     "heavy",
     "judge"
    ],
-   "median_s": 0.8,
+   "median_s": 3.7,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 0.44,
+     "seconds": 0.61,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "right",
-     "seconds": 0.33,
+     "seconds": 5.54,
      "why": "",
      "failure": null
     },
     {
      "case_id": "synthesis",
      "outcome": "right",
-     "seconds": 1.28,
+     "seconds": 6.04,
      "why": "",
      "failure": null
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 1.16,
+     "seconds": 1.85,
      "why": "",
      "failure": null
     }
@@ -182,33 +178,33 @@
     "heavy",
     "judge"
    ],
-   "median_s": 1.81,
+   "median_s": 1.58,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 1.46,
+     "seconds": 1.64,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "right",
-     "seconds": 0.7,
+     "seconds": 1.52,
      "why": "",
      "failure": null
     },
     {
      "case_id": "synthesis",
      "outcome": "right",
-     "seconds": 2.16,
+     "seconds": 1.4,
      "why": "",
      "failure": null
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 2.33,
+     "seconds": 6.79,
      "why": "",
      "failure": null
     }
@@ -221,33 +217,33 @@
     "light",
     "judge"
    ],
-   "median_s": 2.72,
+   "median_s": 6.93,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 2.41,
+     "seconds": 4.05,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "right",
-     "seconds": 2.42,
+     "seconds": 2.08,
      "why": "",
      "failure": null
     },
     {
      "case_id": "synthesis",
      "outcome": "wrong",
-     "seconds": 12.0,
+     "seconds": 26.02,
      "why": "cut off before any text (thinking used the budget?)",
      "failure": "invalid_output"
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 3.03,
+     "seconds": 9.81,
      "why": "",
      "failure": null
     }
@@ -257,33 +253,33 @@
    "model": "baidu/ernie-5.5-flash-preview:free",
    "verdict": "not_judged",
    "roles": [],
-   "median_s": 1.63,
+   "median_s": 1.27,
    "results": [
     {
      "case_id": "grounded",
      "outcome": "right",
-     "seconds": 1.63,
+     "seconds": 1.27,
      "why": "",
      "failure": null
     },
     {
      "case_id": "refusal",
      "outcome": "no_answer",
-     "seconds": 0.66,
+     "seconds": 0.32,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "synthesis",
      "outcome": "no_answer",
-     "seconds": 0.44,
+     "seconds": 0.54,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "judge",
      "outcome": "no_answer",
-     "seconds": 0.43,
+     "seconds": 0.35,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     }
@@ -298,28 +294,28 @@
     {
      "case_id": "grounded",
      "outcome": "no_answer",
-     "seconds": 0.14,
+     "seconds": 0.25,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "refusal",
      "outcome": "no_answer",
-     "seconds": 0.18,
+     "seconds": 0.26,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "synthesis",
      "outcome": "no_answer",
-     "seconds": 0.13,
+     "seconds": 0.3,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "judge",
      "outcome": "no_answer",
-     "seconds": 0.15,
+     "seconds": 0.25,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     }
@@ -334,64 +330,28 @@
     {
      "case_id": "grounded",
      "outcome": "no_answer",
-     "seconds": 0.18,
+     "seconds": 0.22,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "refusal",
      "outcome": "no_answer",
-     "seconds": 0.13,
+     "seconds": 0.26,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "synthesis",
      "outcome": "no_answer",
-     "seconds": 0.14,
+     "seconds": 0.23,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "judge",
      "outcome": "no_answer",
-     "seconds": 0.12,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
-    }
-   ]
-  },
-  {
-   "model": "inclusionai/ling-3.2-flash:free",
-   "verdict": "not_judged",
-   "roles": [],
-   "median_s": null,
-   "results": [
-    {
-     "case_id": "grounded",
-     "outcome": "no_answer",
-     "seconds": 0.84,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
-    },
-    {
-     "case_id": "refusal",
-     "outcome": "no_answer",
-     "seconds": 0.86,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
-    },
-    {
-     "case_id": "synthesis",
-     "outcome": "no_answer",
-     "seconds": 0.37,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
-    },
-    {
-     "case_id": "judge",
-     "outcome": "no_answer",
-     "seconds": 0.4,
+     "seconds": 0.26,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     }
@@ -399,39 +359,37 @@
   },
   {
    "model": "liquid/lfm-3-1.7b:free",
-   "verdict": "passed",
-   "roles": [
-    "judge"
-   ],
-   "median_s": 9.01,
+   "verdict": "failed",
+   "roles": [],
+   "median_s": 3.42,
    "results": [
     {
      "case_id": "grounded",
-     "outcome": "no_answer",
-     "seconds": 0.2,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
+     "outcome": "wrong",
+     "seconds": 1.89,
+     "why": "cut off before any text (thinking used the budget?)",
+     "failure": "invalid_output"
     },
     {
      "case_id": "refusal",
-     "outcome": "no_answer",
-     "seconds": 0.12,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
+     "outcome": "right",
+     "seconds": 2.65,
+     "why": "",
+     "failure": null
     },
     {
      "case_id": "synthesis",
-     "outcome": "no_answer",
-     "seconds": 0.13,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
+     "outcome": "wrong",
+     "seconds": 4.2,
+     "why": "cut off before any text (thinking used the budget?)",
+     "failure": "invalid_output"
     },
     {
      "case_id": "judge",
-     "outcome": "right",
-     "seconds": 9.01,
-     "why": "",
-     "failure": null
+     "outcome": "wrong",
+     "seconds": 6.68,
+     "why": "cut off before any text (thinking used the budget?)",
+     "failure": "invalid_output"
     }
    ]
   },
@@ -441,14 +399,14 @@
    "roles": [
     "judge"
    ],
-   "median_s": 0.93,
+   "median_s": 0.78,
    "results": [
     {
      "case_id": "grounded",
-     "outcome": "no_answer",
-     "seconds": 0.15,
-     "why": "rate limited (429)",
-     "failure": "rate_limited"
+     "outcome": "right",
+     "seconds": 0.5,
+     "why": "",
+     "failure": null
     },
     {
      "case_id": "refusal",
@@ -460,19 +418,30 @@
     {
      "case_id": "synthesis",
      "outcome": "no_answer",
-     "seconds": 0.37,
+     "seconds": 0.27,
      "why": "rate limited (429)",
      "failure": "rate_limited"
     },
     {
      "case_id": "judge",
      "outcome": "right",
-     "seconds": 0.93,
+     "seconds": 1.06,
      "why": "",
      "failure": null
     }
    ]
   }
  ],
- "candidate_cursor": 0
+ "candidate_cursor": 0,
+ "quality_failures": {
+  "light": [],
+  "heavy": [
+   "nvidia/nemotron-3.5-lightning:free"
+  ],
+  "judge": []
+ },
+ "attempt": {
+  "at": "2026-11-28T15:51:12Z",
+  "status": "failed"
+ }
 }
