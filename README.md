@@ -351,7 +351,8 @@ chooser adopts must match `vendor/model:free`.
 nobody visits tests nothing, and a free host forgets its files at every sleep. So a scheduled
 job runs every day at 06:47 UTC: deciding whether a test is due costs nothing (one is due when
 nothing usable is published, after six and a half days, 20 hours after a test that confirmed
-nothing, when a chain member disappears, or when a newly listed model could fill an open place).
+nothing or recorded a model that failed its cases, when a chain member disappears, or when a
+newly listed model could fill an open place).
 Unrelated catalogue changes wait for the weekly check. All current chain members are tested
 first; additional candidates rotate across checks when the catalogue exceeds the request cap,
 including when the chains are full. Passing candidates are recorded; chain order stays stable.
@@ -368,9 +369,19 @@ failed case and its reason. The log also keeps the line beginning "Failing this 
 
 An inconclusive test, temporary catalogue/account outage, or low daily allowance keeps fresh
 confirmed chains and their original successful-test date. Failed test attempts are recorded
-separately and retried after 20 hours; they do not make the evidence look newer. Missing initial
-evidence, authentication failures, withdrawn roles with no usable fallback, real answer-quality
-failures, and evidence older than 14 days still fail the check. A model test has a 20-minute
+separately and retried after 20 hours; they do not make the evidence look newer.
+
+Free models do not give the same answer twice. A model of a chain that fails its cases once,
+while another model of the same chain passes them, is a warning, not a red run: the failure is
+recorded in `chain.json` (`quality_failures`), the next daily run tests again, and a pass clears
+it. The run turns red when the same model fails two judged tests in a row (a test that could not
+judge it, a rate limit or a timeout, does not clear it in between), or when it fails and no other
+model of its chain passed. The red line names the model and the role; only a person reorders a
+chain (measure again, then change the defaults in `app/config.py`). A recorded failure on a day
+without a test is a warning too.
+
+Missing initial evidence, authentication failures, withdrawn roles with no usable fallback, and
+evidence older than 14 days still fail the check. A model test has a 20-minute
 deadline inside the workflow's 30-minute limit. Unknown prices are excluded from discovery;
 if the provider does not report remaining quota, the summary says that only the fixed request
 cap can be enforced.

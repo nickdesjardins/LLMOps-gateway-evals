@@ -183,11 +183,12 @@ If a value was typed wrong: service page > **Environment** > edit > **Save and d
    It tests every free model OpenRouter lists with this project's four cases (10 to 15
    minutes) and commits the chains it confirmed to `chain.json` on a new branch,
    `tested-models`. From then on it runs every day at 06:47 UTC and tests again when a test is
-   due (weekly, or as soon as OpenRouter's free list changes). The service reads that file at
-   start-up and after a model fails, and so do both judges of the quality gate: nothing to
-   redeploy when a free model is withdrawn. If the run is red, the end of its step "Decide,
-   test, and write the file to publish" says why, in a line that begins "Failing this run on
-   purpose:".
+   due (weekly, as soon as OpenRouter's free list changes, or the day after a model of a chain
+   failed its cases). The service reads that file at start-up and after a model fails, and so
+   do both judges of the quality gate: nothing to redeploy when a free model is withdrawn. If
+   the run is red, the end of its step "Decide, test, and write the file to publish" says why,
+   in a line that begins "Failing this run on purpose:". A model that fails its cases once
+   while another model of its chain passes only adds a warning to the run summary.
 3. **Actions > Quality gate > Run workflow** (branch `main`, "Run the judged suite" ticked). It
    answers the 37 golden cases and judges them (20 to 40 minutes on free models). Open the run's
    summary: the gate's table, and any case that hallucinated, leaked or refused wrongly. Expect
@@ -358,6 +359,7 @@ prompt version.
 | Requests answer 503 "Every model is busy or failing right now" | Every model of both chains failed (the log names each model and the failure kind) | Wait a minute: free models are rate limited in bursts. If it persists, run `scripts\openrouter_smoke.py`, then the Model check workflow with **force**. |
 | Requests answer 502 "No configured model could take this request" | Every model answered 404, 400 or 403: the chain is gone, or closed to this account (the log line names the model and what OpenRouter said) | In automatic mode the service benches them and tests replacements by itself (`GET /api/v1/models` shows it); run Model check with **force** to publish new chains for every instance. With `LIGHT_MODELS` / `HEAVY_MODELS` set, the chain is pinned: pick new `:free` ids there. |
 | Requests answer 429 | A budget rule was reached; the message says which, `Retry-After` says when | Nothing to fix; raise the limits in `render.yaml` if the allowance allows it. |
+| Model check ends with "Failing this run on purpose: heavy: ... failed the heavy cases in two judged tests in a row" (or "... and no other model of the heavy chain passed them") | The same model of a chain failed its cases at two tests in a row, or failed while no other model of that chain passed; the run summary lists each failed case | Read the failed cases. If the model keeps failing, measure again (`python -m app.models.testing --all`) and change the defaults in `app/config.py` (README, "Free models that stay working"). A single failure while another model of the chain passes is only a warning; the next daily run tests again. |
 | Model check ends with "Failing this run on purpose: OpenRouter refused the key (...)" or "... is a management key" | A 401, or a 403 to every model: the key is wrong, disabled or out of budget (the brackets hold OpenRouter's words); or it is a management key, which cannot call a model | Make a regular key at <https://openrouter.ai/settings/keys>, replace the `OPENROUTER_API_KEY` secret, run Model check again. A 403 to some models only is not this: those models are marked unreachable and the run goes on. |
 | The quality gate fails with "the report evals/out/deepeval.json was not produced" | The judged suite could not run: no `OPENROUTER_API_KEY` secret, a pull request from a fork, or the judge failed | Read the failed job's log. For a fork, a maintainer runs the workflow on a branch of the repository. |
 | The gate fails on faithfulness with answers that look right | The judge is noisy | Read the cases in the run summary; try the Anthropic judge (step 7). |

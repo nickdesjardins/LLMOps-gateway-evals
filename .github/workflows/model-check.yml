@@ -3,9 +3,10 @@
 # jobs, once a day.
 #
 #   test     Decides whether a test of the free models is due: nothing is published yet, the
-#            last test is six and a half days old, the last test confirmed nothing, or
-#            a chain member disappeared, or a new model could fill a free place. Unrelated
-#            catalogue changes wait for the weekly test. Deciding costs nothing and needs no key.
+#            last test is six and a half days old, the last test confirmed nothing or recorded
+#            a model that failed its cases (both 20 hours later), a chain member disappeared,
+#            or a new model could fill a free place. Unrelated catalogue changes wait for the
+#            weekly test. Deciding costs nothing and needs no key.
 #            The test itself is the service's own (app/models/testing.py): the four cases of
 #            app/models/cases.py per model, up to 24 models, about 100 free requests at most.
 #            It needs the repository secret OPENROUTER_API_KEY. Without it this job only says
@@ -19,13 +20,16 @@
 #
 #   verdict  Turns the run red when the owner has something to do. The step "Decide, test, and
 #            write the file to publish" then ends with a line that begins "Failing this run on
-#            purpose:": a role has no model that passed, a model of a chain failed its cases (only
-#            a person reorders a chain), OpenRouter refused the key (a 401, or a 403 to every
-#            model: a 403 to some models only marks those models unreachable), the published
-#            chains are over 14 days old, or no confirmed chain can be kept. Temporary outages
-#            and low quota warn while confirmed chains remain fresh; they never advance the
-#            successful-test date. A red run without such a line
-#            means the job itself broke.
+#            purpose:": a role has no model that passed, the same model of a chain failed its
+#            cases in two judged tests in a row, a model failed while no other model of its chain
+#            passed (only a person reorders a chain), OpenRouter refused the key (a 401, or a 403
+#            to every model: a 403 to some models only marks those models unreachable), the
+#            published chains are over 14 days old, or no confirmed chain can be kept. Free
+#            models are not deterministic: one failure while another model of the chain passes
+#            only warns. It is recorded in chain.json, the next daily run tests again, and the
+#            run turns red if the same model fails again. Temporary outages and low quota warn
+#            while confirmed chains remain fresh; they never advance the successful-test date.
+#            A red run without such a line means the job itself broke.
 #
 # Why testing and publishing are two jobs: the job that holds the key and runs downloaded
 # Python packages may only read this repository. The job that may write to it runs nothing but

@@ -116,7 +116,9 @@ async def test_inconclusive_model_test_preserves_success_date_and_retries_after_
     assert "last attempt" in published.due(kept, kept.free_list, now + timedelta(hours=21))
 
 
-async def test_real_quality_failure_preserves_last_good_date_but_still_fails(monkeypatch, tmp_path) -> None:
+async def test_the_only_model_of_a_role_failing_preserves_last_good_date_and_fails(
+    monkeypatch, tmp_path
+) -> None:
     args, old = scheduled(monkeypatch, tmp_path)
     monkeypatch.setattr(
         providers,
@@ -126,10 +128,22 @@ async def test_real_quality_failure_preserves_last_good_date_but_still_fails(mon
     assert await published._main(args) == 1
     kept = published.parse(args.out.read_text())
     assert kept.record["tested"] == old["tested"] and kept.record["attempt"]["status"] == "failed"
+    assert kept.record["quality_failures"]["heavy"] == ["a/model:free"]
+    reason = (tmp_path / "output").read_text()
+    assert "heavy: a/model:free failed the heavy cases and no other model of the heavy chain" in reason
+
+
+def warned_only(tmp_path: Path) -> str:
+    """The run stayed green: a warning in the summary, no reason for the verdict job."""
+    summary = (tmp_path / "summary").read_text(encoding="utf-8")
+    output = tmp_path / "output"
+    assert "Failing this run on purpose" not in summary
+    assert not output.exists() or "failure_reason" not in output.read_text()
+    return summary
 
 
 @pytest.mark.parametrize("problem", ["key", "catalogue", "quota"])
-async def test_a_skipped_test_cannot_hide_an_unresolved_quality_failure(
+async def test_a_skipped_test_warns_about_an_unresolved_quality_failure(
     monkeypatch, tmp_path, problem
 ) -> None:
     args, record = scheduled(monkeypatch, tmp_path)
@@ -149,7 +163,12 @@ async def test_a_skipped_test_cannot_hide_an_unresolved_quality_failure(
             raise TimeoutError("catalogue")
 
         monkeypatch.setattr(published, "free_models", unavailable)
-    assert await published._main(args) == 1
+    # Not hidden, not red by itself: the record stays, and the summary says so.
+    assert await published._main(args) == 0
+    assert not args.out.exists()
+    assert "::warning::a model of a chain failed its cases at the last test (heavy: a/model:free)" in (
+        warned_only(tmp_path)
+    )
 
 
 async def test_only_a_successful_retest_clears_a_recorded_role_failure(monkeypatch, tmp_path) -> None:
@@ -162,7 +181,9 @@ async def test_only_a_successful_retest_clears_a_recorded_role_failure(monkeypat
     args.previous.write_text(json.dumps(record))
     busy = ProviderError("a/model:free", "timeout", "temporary timeout")
     monkeypatch.setattr(providers, "build_provider", lambda settings: Script({"a/model:free": busy}))
-    assert await published._main(args) == 1
+    # A test that could not judge the model keeps the record and only warns.
+    assert await published._main(args) == 0
+    assert "heavy: a/model:free failed the heavy cases at an earlier test" in warned_only(tmp_path)
     kept = published.parse(args.out.read_text())
     assert kept.record["attempt"]["status"] == "failed"
     assert kept.record["quality_failures"]["heavy"] == ["a/model:free"]
@@ -194,7 +215,8 @@ async def test_tentative_removal_cannot_clear_a_failure_in_the_retained_publicat
     monkeypatch.setattr(
         providers, "build_provider", lambda settings: Script({primary: judge_busy, backup: gone})
     )
-    assert await published._main(args) == 1
+    # The kept publication still names the backup; the failure stays recorded, as a warning.
+    assert await published._main(args) == 0
     kept = published.parse(args.out.read_text())
     assert kept.chains == record["chains"] and kept.record["tested"] == record["tested"]
     assert kept.record["quality_failures"]["heavy"] == [backup]
@@ -204,7 +226,7 @@ async def test_tentative_removal_cannot_clear_a_failure_in_the_retained_publicat
     args.force = True
     busy = ProviderError(backup, "timeout", "temporary timeout")
     monkeypatch.setattr(providers, "build_provider", lambda settings: Script({backup: busy}))
-    assert await published._main(args) == 1
+    assert await published._main(args) == 0
     assert published.parse(args.out.read_text()).record["quality_failures"]["heavy"] == [backup]
 
     # Once a confirmed repair really removes that backup, its failure no longer applies.
@@ -231,11 +253,14 @@ async def test_role_retest_clears_its_failure_while_another_role_is_inconclusive
         return answering()(model, request)
 
     monkeypatch.setattr(providers, "build_provider", lambda settings: Script({"a/model:free": judge_busy}))
-    assert await published._main(args) == (0 if detailed else 1)
+    # An older record that names no model keeps its failure until every role is confirmed;
+    # like any recorded failure no test judged again, it is a warning.
+    assert await published._main(args) == 0
     kept = published.parse(args.out.read_text())
     assert kept.chains == record["chains"] and kept.record["tested"] == record["tested"]
     assert not any(kept.record["quality_failures"].values())
     assert kept.record["attempt"]["status"] == ("inconclusive" if detailed else "failed")
+    assert (published.UNKNOWN_FAILURE in warned_only(tmp_path)) is not detailed
 
 
 async def test_all_listed_models_becoming_unreachable_is_not_a_temporary_success(

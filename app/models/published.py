@@ -13,16 +13,23 @@ role, and a fingerprint of everything the test is made of (the cases, the prompt
 the defaults). A fork that changes a prompt therefore ignores this project's file by itself.
 
 A test is due (:func:`due`) when nothing usable is published, when the last test is six and a
-half days old, when the last one confirmed nothing and 20 hours have passed, when OpenRouter's
-list loses a chain member or gains a candidate for an open place, or when the run was started
-with ``--force``. Unrelated catalogue changes wait for the weekly check.
+half days old, when the last one confirmed nothing or recorded a model that failed its cases and
+20 hours have passed, when OpenRouter's list loses a chain member or gains a candidate for an
+open place, or when the run was started with ``--force``. Unrelated catalogue changes wait for
+the weekly check.
+
+Free models do not give the same answer twice, so one wrong answer is not yet the owner's
+problem. A model of a chain that fails its cases while another model of the same chain passes
+them is a warning: the failure is recorded (``quality_failures``), and the next daily run tests
+again. The run turns red when the same model fails two judged tests in a row (a test that could
+not judge it in between does not clear it), or when no other model of its chain passed.
 
 Run by the workflow (``--previous`` is the file currently published, if any)::
 
     python -m app.models.published --previous previous/chain.json --out out/chain.json
 
-It exits 0 when all is well (with or without a new file), and 1 with a line beginning
-"Failing this run on purpose:" when the owner has something to do.
+It exits 0 when all is well (with or without a new file, with or without warnings), and 1 with
+a line beginning "Failing this run on purpose:" when the owner has something to do.
 """
 
 from __future__ import annotations
@@ -143,6 +150,28 @@ def fetch(url: str, timeout: float = 8.0) -> str:
         return response.read(MAX_BYTES + 1).decode("utf-8")
 
 
+def recorded_failures(record: dict[str, Any]) -> dict[Role, list[str]]:
+    """The models a published file records as failing their role's cases, per role.
+
+    A model stays recorded until a test passes it for that role or it leaves the chain; a test
+    that could not judge it in between keeps it recorded.
+    """
+    raw = record.get("quality_failures")
+    if not isinstance(raw, dict):
+        return {}
+    found: dict[Role, list[str]] = {}
+    for role in ROLES:
+        models = raw.get(role)
+        named = [m for m in models if isinstance(m, str)] if isinstance(models, list) else []
+        if named:
+            found[role] = named
+    return found
+
+
+def _named(models: dict[Role, list[str]]) -> str:
+    return "; ".join(f"{role}: {', '.join(chain)}" for role, chain in models.items() if chain)
+
+
 def due(previous: Published | None, free_list: list[str], now: datetime, force: bool = False) -> str | None:
     """Why a test is due now, or None."""
     if force:
@@ -153,14 +182,21 @@ def due(previous: Published | None, free_list: list[str], now: datetime, force: 
         missing = [m for m in chain if m not in free_list]
         if missing:
             return f"a model of the {role} chain is no longer listed: {', '.join(missing)}"
+    recorded = recorded_failures(previous.record)
+    retest = "a model of the chain failed its last test" + (f" ({_named(recorded)})" if recorded else "")
+    retest += "; testing it again"
     attempt = previous.record.get("attempt")
     if isinstance(attempt, dict):
         attempted = _moment(attempt.get("at"))
         if attempted and attempted <= now:
             if now - attempted < RETRY_AFTER:
                 return None  # a failed attempt never advances the successful-test date
+            if recorded or attempt.get("status") == "failed":
+                return retest
             return "the last attempt could not confirm every role, 20 hours ago or more"
     age = now - previous.tested
+    if recorded and age >= RETRY_AFTER:
+        return retest  # a record without an attempt date: the test date starts the clock
     if not previous.confirmed and age >= RETRY_AFTER:
         return "the last test confirmed nothing, 20 hours ago or more"
     if age >= DUE_AFTER:
@@ -215,24 +251,81 @@ def _fail(why: str) -> int:
     return 1
 
 
-def _defer(why: str, previous: Published | None, now: datetime, free_list: list[str] | None = None) -> int:
+#: Older files may record a failed test without naming the model.
+UNKNOWN_FAILURE = (
+    "an earlier test recorded a quality failure without naming the model; it stays recorded "
+    "until a test confirms every role"
+)
+
+
+def _warn(why: str) -> None:
+    _summary(f"::warning::{why}")
+
+
+def _warn_recorded(previous: Published | None) -> None:
+    """A recorded quality failure that no test judged this run: a warning, never red by itself."""
+    if previous is None:
+        return
+    recorded = recorded_failures(previous.record)
+    attempt = previous.record.get("attempt")
+    if recorded:
+        _warn(
+            f"a model of a chain failed its cases at the last test ({_named(recorded)}); the failure "
+            "stays recorded, the next test checks it again (one is due 20 hours after the last), "
+            "and the run turns red if the same model fails again"
+        )
+    elif isinstance(attempt, dict) and attempt.get("status") == "failed":
+        _warn(UNKNOWN_FAILURE)
+
+
+def quality_alarm(
+    chains: dict[Role, list[str]],
+    reports: dict[str, ModelReport],
+    failed_now: dict[Role, list[str]],
+    recorded: dict[Role, list[str]],
+) -> tuple[dict[Role, list[str]], dict[Role, list[str]]]:
+    """Models whose failure turns this run red: (failed twice in a row, failed with no one passing).
+
+    ``failed_now``: members of ``chains`` that this test judged and that failed their role
+    (:func:`rules.members_failing`). ``recorded``: the failures the previous file recorded. A
+    test that could not judge a model kept it recorded, so failed, not judged, failed is two
+    failures in a row. Any other failure is a warning: another model of the chain passed.
+    """
+    twice: dict[Role, list[str]] = {}
+    alone: dict[Role, list[str]] = {}
+    for role in ROLES:
+        failed = failed_now.get(role, [])
+        twice[role] = [m for m in failed if m in recorded.get(role, [])]
+        alone[role] = [
+            m
+            for m in failed
+            if not any(
+                other != m and other in reports and role in reports[other].roles() for other in chains[role]
+            )
+        ]
+    return twice, alone
+
+
+def _defer(
+    why: str,
+    previous: Published | None,
+    now: datetime,
+    free_list: list[str] | None = None,
+    *,
+    warn_recorded: bool = True,
+) -> int:
     """An inconclusive check may keep fresh confirmed evidence, never manufacture freshness."""
     if previous is None or not previous.confirmed:
         return _fail(f"{why}; no confirmed published chains are available")
-    attempt = previous.record.get("attempt")
-    if isinstance(attempt, dict) and attempt.get("status") == "failed":
-        return _fail(
-            f"{why}; the last model test found a quality failure that still needs a successful retest"
-        )
     if now - previous.tested > STALE_AFTER:
         return _fail(f"{why}; the last confirmed chains are over 14 days old")
     if free_list is not None and any(
         not any(m in free_list for m in chain) for chain in previous.chains.values()
     ):
         return _fail(f"{why}; a published role has no model still listed")
-    _summary(
-        f"::warning::{why}; keeping chains confirmed {previous.tested:%Y-%m-%d}, without changing their date"
-    )
+    if warn_recorded:
+        _warn_recorded(previous)
+    _warn(f"{why}; keeping chains confirmed {previous.tested:%Y-%m-%d}, without changing their date")
     return 0
 
 
@@ -285,11 +378,7 @@ async def _main(args: argparse.Namespace) -> int:
         )
         if previous and now - previous.tested > STALE_AFTER:
             return _fail("the published chains are over 14 days old")
-        attempt = previous.record.get("attempt") if previous else None
-        if isinstance(attempt, dict) and attempt.get("status") == "failed":
-            return _fail(
-                "the last model test found a quality failure; its evidence remains in the previous run"
-            )
+        _warn_recorded(previous)
         return 0
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not key:
@@ -363,18 +452,24 @@ async def _main(args: argparse.Namespace) -> int:
         _summary(line)
     keep_previous = not confirmed and previous is not None and previous.confirmed
     published_chains = previous.chains if keep_previous and previous else chains
-    failing = {role: rules.members_failing(published_chains[role], by_model, role) for role in ROLES}
+    # Judged by this test and failed. ``failing`` adds the recorded failures this test could not
+    # judge; it is what chain.json records, as before.
+    failed_now = {role: rules.members_failing(published_chains[role], by_model, role) for role in ROLES}
+    failing = {role: list(models) for role, models in failed_now.items()}
+    carried: dict[Role, list[str]] = {role: [] for role in ROLES}
     outstanding = previous.record.get("quality_failures", {}) if previous else {}
-    if isinstance(outstanding, dict):
-        for role in ROLES:
-            for model in outstanding.get(role, []) if isinstance(outstanding.get(role), list) else []:
-                # A tentative removal is not a repair when the old publication is kept.
-                # Only a passing role test or an actually published removal clears a failure.
-                if model in published_chains[role] and (
-                    model not in by_model or role not in by_model[model].roles()
-                ):
-                    if model not in failing[role]:
-                        failing[role].append(model)
+    recorded = recorded_failures(previous.record) if previous else {}
+    for role, models in recorded.items():
+        for model in models:
+            # A tentative removal is not a repair when the old publication is kept.
+            # Only a passing role test or an actually published removal clears a failure.
+            if model in published_chains[role] and (
+                model not in by_model or role not in by_model[model].roles()
+            ):
+                if model not in failing[role]:
+                    failing[role].append(model)
+                    carried[role].append(model)
+    unknown_failure = False
     if keep_previous and previous:
         kept = dict(previous.record)
         kept["candidate_cursor"] = next_cursor
@@ -398,12 +493,45 @@ async def _main(args: argparse.Namespace) -> int:
             record["quality_failures"] = failing
             record["attempt"] = {"at": now.strftime(STAMP), "status": "failed"}
         _write(args.out, record)
-    if any(failing.values()):
-        named = "; ".join(f"{role}: {', '.join(models)}" for role, models in failing.items() if models)
-        return _fail(f"models of the chains failed their cases and only a person may reorder them ({named})")
+    twice, alone = quality_alarm(published_chains, by_model, failed_now, recorded)
+    for role in ROLES:
+        once = [m for m in failed_now[role] if m not in twice[role] and m not in alone[role]]
+        if once:
+            _warn(
+                f"{role}: {', '.join(once)} failed the {role} cases in this test, but another model of "
+                f"the {role} chain passed them. The failure is recorded in chain.json; the next daily "
+                "run tests again, and the run turns red if the same model fails again"
+            )
+        if carried[role]:
+            them = "it" if len(carried[role]) == 1 else "them"
+            _warn(
+                f"{role}: {', '.join(carried[role])} failed the {role} cases at an earlier test, and this "
+                f"test could not judge {them} again. The failure stays recorded in chain.json; the next "
+                "daily run tests again, and the run turns red if the same model fails again"
+            )
+    if unknown_failure:
+        _warn(UNKNOWN_FAILURE)
+    reasons = [
+        f"{role}: {', '.join(models)} failed the {role} cases in two judged tests in a row"
+        for role, models in twice.items()
+        if models
+    ] + [
+        f"{role}: {', '.join(models)} failed the {role} cases and no other model of the {role} chain "
+        "passed them"
+        for role, models in alone.items()
+        if models
+    ]
+    if reasons:
+        return _fail(
+            "; ".join(reasons) + "; only a person may reorder a chain: measure again "
+            "(python -m app.models.testing --all), then change the defaults in app/config.py "
+            "(README, Free models that stay working)"
+        )
     if not confirmed:
         available = [m for m in free_list if m not in by_model or not by_model[m].unreachable]
-        return _defer("a role could not be confirmed by this attempt", previous, now, available)
+        return _defer(
+            "a role could not be confirmed by this attempt", previous, now, available, warn_recorded=False
+        )
     return 0
 
 
